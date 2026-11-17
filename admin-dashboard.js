@@ -120,6 +120,7 @@
         "settings-mgr": "Settings",
         "subadmins-mgr": "Sub-Admin Management",
         "seo-mgr": "SEO & Sharing",
+        "page-management-mgr": "Page Management",
       };
 
       let currentPageId = "dashboard";
@@ -181,6 +182,7 @@
         else if (id === "logs-mgr") renderLogs();
         else if (id === "settings-mgr") loadSettings();
         else if (id === "subadmins-mgr") renderSubAdmins();
+        else if (id === "page-management-mgr") renderPageManagement();
         else if (id === "seo-mgr") initSeoAdminPanel({
           containerId: "seo-editor",
           canEdit: () => !!DB.isFullAdminEmail?.(window.__njuascoAdminUser?.email),
@@ -2560,6 +2562,87 @@
             '<tr><td colspan="6" style="text-align:center;color:var(--g400);padding:24px">No notifications yet.</td></tr>') +
           `</tbody>`;
       }
+
+      function renderPageManagement() {
+        const container = document.getElementById("page-management-list");
+        if (!container) return;
+        const info = DB.getInfo();
+        const settings = info.pageManagement || {};
+        const sections = window.NJUASCO_PAGE_SECTIONS || [];
+        container.innerHTML = sections.map((section) => {
+          const current = settings[section.id] || {};
+          const comingSoon =
+            current.comingSoon === true ||
+            (section.id === "portals" && info.portalComingSoon === true);
+          const updated = current.updatedAt ? fmtDate(current.updatedAt) : "—";
+          return `<article class="card" style="padding:18px;margin-bottom:14px">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;align-items:center">
+              <div><div style="font-weight:700;color:var(--g800)">${esc(section.name)}</div><div style="font-size:12px;color:var(--g500);margin-top:3px">${esc(section.description)}</div></div>
+              <div><span class="tag ${comingSoon ? "tag-y" : "tag-g"}">${comingSoon ? "Coming Soon" : "Active"}</span><div style="font-size:11px;color:var(--g500);margin-top:5px">Last updated: ${esc(updated)}</div></div>
+              <label style="display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600;cursor:pointer">
+                <input type="checkbox" role="switch" aria-label="Set ${esc(section.name)} to Coming Soon" ${comingSoon ? "checked" : ""} onchange="togglePageSection('${esc(section.id)}', this.checked)">
+                ${comingSoon ? "Coming Soon is ON" : "Section is Active"}
+              </label>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;align-items:end;margin-top:16px;padding-top:14px;border-top:1px solid var(--g100)">
+              <label style="font-size:12px;font-weight:600;color:var(--g600)">Expected launch date<input id="page-launch-${esc(section.id)}" type="date" value="${esc(current.expectedLaunchDate || "")}" style="display:block;width:100%;margin-top:6px;padding:10px;border:1px solid var(--g200);border-radius:8px"></label>
+              <label style="font-size:12px;font-weight:600;color:var(--g600)">Optional release announcement<textarea id="page-announcement-${esc(section.id)}" rows="2" maxlength="500" placeholder="Use the standard update message" style="display:block;width:100%;margin-top:6px;padding:10px;border:1px solid var(--g200);border-radius:8px;resize:vertical">${esc(current.announcement || "")}</textarea></label>
+              <button type="button" class="btn btn-p" onclick="savePageSectionDetails('${esc(section.id)}')">Save details</button>
+            </div>
+          </article>`;
+        }).join("");
+      }
+
+      async function togglePageSection(sectionId, comingSoon) {
+        const section = (window.NJUASCO_PAGE_SECTIONS || []).find((item) => item.id === sectionId);
+        if (!section) return;
+        const announcement = document.getElementById(`page-announcement-${sectionId}`)?.value.trim() || "";
+        const expectedLaunchDate = document.getElementById(`page-launch-${sectionId}`)?.value || "";
+        if (!comingSoon) {
+          const details = announcement
+            ? `\n\nAnnouncement:\n${announcement}`
+            : `\n\nAnnouncement:\nWe're excited to announce that ${section.name} is now available! Visit the website and explore the latest features.`;
+          if (!window.confirm(`Release ${section.name} to all website users?${details}`)) {
+            renderPageManagement();
+            return;
+          }
+        }
+        try {
+          await DB.setSitePageAvailability(sectionId, comingSoon, announcement, expectedLaunchDate);
+          if (!comingSoon) {
+            await DB.syncPageAnnouncements();
+            window.dispatchEvent(new Event("nj-notifications-updated"));
+          }
+          renderPageManagement();
+          toast(comingSoon ? `${section.name} is now Coming Soon.` : `${section.name} is active and the release announcement was published.`);
+        } catch (error) {
+          renderPageManagement();
+          toast(`Unable to update ${section.name}: ${esc(error.message || "Please try again.")}`);
+        }
+      }
+
+      async function savePageSectionDetails(sectionId) {
+        const section = (window.NJUASCO_PAGE_SECTIONS || []).find((item) => item.id === sectionId);
+        if (!section) return;
+        const current = DB.getInfo().pageManagement?.[sectionId] || {};
+        const announcement = document.getElementById(`page-announcement-${sectionId}`)?.value.trim() || "";
+        const expectedLaunchDate = document.getElementById(`page-launch-${sectionId}`)?.value || "";
+        try {
+          await DB.setSitePageAvailability(
+            sectionId,
+            current.comingSoon === true ||
+              (sectionId === "portals" && DB.getInfo().portalComingSoon === true),
+            announcement,
+            expectedLaunchDate,
+          );
+          renderPageManagement();
+          toast(`${section.name} details saved.`);
+        } catch (error) {
+          toast(`Unable to save ${section.name}: ${esc(error.message || "Please try again.")}`);
+        }
+      }
+      window.togglePageSection = togglePageSection;
+      window.savePageSectionDetails = savePageSectionDetails;
 
       // ── LOGS ───────────────────────────────────────────────────
       function renderLogs() {

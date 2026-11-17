@@ -213,6 +213,25 @@
         max-width: 52ch;
         margin-bottom: 28px;
       }
+      .cs-illustration {
+        width: min(100%, 430px);
+        margin: 0 0 28px;
+        color: var(--blue);
+      }
+      .cs-illustration svg {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .cs-launch {
+        margin: -12px 0 24px;
+        color: var(--g700);
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .cs-launch:empty {
+        display: none;
+      }
       .cs-portals {
         list-style: none;
         display: grid;
@@ -358,14 +377,14 @@
             <div class="cs-aside-logo">
               <img src="njuasco-logo.png" alt="New Juaben Senior High School (NJUASCO) logo" />
             </div>
-            <div class="cs-aside-school">NJUASCO Portal</div>
+            <div class="cs-aside-school">NJUASCO Website</div>
             <p class="cs-aside-meta">
               <strong>War Cry</strong>
               DAASEBRE MMA!
             </p>
             <p class="cs-aside-meta">
-              Student, teacher, parent, and alumni portals are being prepared
-              for the 2025/2026 academic year.
+              A new part of the NJUASCO website is being carefully prepared
+              for our school community.
             </p>
           </aside>
 
@@ -374,12 +393,26 @@
               <span class="cs-status-dot" aria-hidden="true"></span>
               Under development
             </div>
-            <h1>Portal access is temporarily unavailable</h1>
-            <p class="cs-lead">
-              We are setting up secure online access for grades, timetables,
-              announcements, and school records. Please check back soon or use
-              the main website in the meantime.
+            <h1 id="coming-title">Coming Soon</h1>
+            <p class="cs-lead" id="coming-message">
+              We are preparing this part of the NJUASCO website. Please check
+              back soon for updates.
             </p>
+            <p class="cs-launch" id="coming-launch"></p>
+            <div class="cs-illustration" aria-hidden="true">
+              <svg viewBox="0 0 440 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M25 158h390" stroke="#CBD5E1" stroke-width="3" stroke-linecap="round"/>
+                <path d="M90 158V91h92v67M182 158V65h111v93M293 158v-46h62v46" fill="#EFF6FF" stroke="#93C5FD" stroke-width="3" stroke-linejoin="round"/>
+                <path d="M110 109h19v22h-19zm36 0h19v22h-19zm54-21h20v22h-20zm42 0h20v22h-20zm-42 38h20v22h-20zm42 0h20v22h-20zm58 0h18v18h-18zm34 0h18v18h-18z" fill="#BFDBFE"/>
+                <path d="M84 91h104M176 65h123M182 65V25h124M213 25v40m75-40v40" stroke="#1E40AF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="m222 25 10 10-10 10-10-10 10-10Z" fill="#FBBF24" stroke="#1E40AF" stroke-width="3"/>
+                <path d="M351 158v-26l22-18 22 18v26" fill="#FEF3C7" stroke="#D97706" stroke-width="3" stroke-linejoin="round"/>
+                <path d="m343 133 30-25 30 25M366 158v-19h15v19" stroke="#D97706" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="m63 158 15-30 15 30m-21-10h13m204 10 12-24 12 24" stroke="#10B981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="56" cy="48" r="13" fill="#FEF3C7"/>
+                <path d="M51 48h10m-5-5v10" stroke="#D97706" stroke-width="2.5" stroke-linecap="round"/>
+              </svg>
+            </div>
 
             <ul class="cs-portals">
               <li>
@@ -452,6 +485,37 @@
 
     <script src="db.js"></script>
     <script src="shared.js"></script>
+    <script>
+      function renderComingSoonDetails() {
+        const params = new URLSearchParams(window.location.search);
+        const sections = window.NJUASCO_PAGE_SECTIONS || [];
+        const section = sections.find((item) => item.id === params.get("page"));
+        if (!section) return;
+        document.title = `${section.name} Coming Soon | NJUASCO`;
+        document.getElementById("coming-title").textContent = "Coming Soon";
+        document.getElementById("coming-message").textContent =
+          `We are preparing the ${section.name} for the NJUASCO community. This section is being updated and will be available again soon. Please check back for updates.`;
+        document.querySelector(".cs-portals").hidden = true;
+        const info = DB.getInfo();
+        const settings = info.pageManagement?.[section.id] || {};
+        const launchDate = settings.expectedLaunchDate;
+        if (launchDate) {
+          const date = new Date(`${launchDate}T00:00:00`);
+          if (!Number.isNaN(date.getTime())) {
+            document.getElementById("coming-launch").textContent =
+              `Expected launch: ${date.toLocaleDateString("en-GB", {
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+              })}`;
+          }
+        }
+      }
+      document.addEventListener("DOMContentLoaded", function () {
+        renderComingSoonDetails();
+        DB.subscribeRemoteInfo(renderComingSoonDetails);
+      });
+    </script>
   </body>
 </html>
 

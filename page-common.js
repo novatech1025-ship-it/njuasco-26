@@ -632,7 +632,14 @@ document.addEventListener("click", (e) => {
     np.classList.remove("open");
 });
 function renderNotifPanel() {
-  const notifs = DB.getAll("notifications")
+  const announcements = (() => {
+    try {
+      return JSON.parse(localStorage.getItem("nj_page_announcements") || "[]");
+    } catch {
+      return [];
+    }
+  })();
+  const notifs = [...announcements, ...DB.getAll("notifications")]
     .filter((n) => n.status === "delivered")
     .slice(0, 4);
   document.querySelectorAll("[data-notification-count], #notif-count").forEach((nc) => {

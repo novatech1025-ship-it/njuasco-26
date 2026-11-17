@@ -29,6 +29,105 @@ const DEFAULT_NEWS_POST = {
   color: "linear-gradient(135deg,#0f766e,#2563eb)",
 };
 window.NJUASCO_SUPABASE = SUPABASE_CONFIG;
+window.NJUASCO_PAGE_SECTIONS = [
+  {
+    id: "training",
+    name: "Training Section",
+    description: "Controls the Academics page.",
+    paths: ["academics.html"],
+  },
+  {
+    id: "ngosa",
+    name: "NGOSA / NJOSA Section",
+    description: "Controls the NJOSA alumni pages.",
+    paths: [
+      "njosa.html",
+      "njosa-registration.html",
+      "njosa-networking.html",
+      "njosa-careers.html",
+      "njosa-events.html",
+      "njosa-gallery.html",
+    ],
+  },
+  {
+    id: "shop",
+    name: "School Shop",
+    description: "Buying, selling, cart, and checkout.",
+    paths: ["shop.html", "cart.html", "checkout.html"],
+  },
+  {
+    id: "online-administration",
+    name: "Online Administration Section",
+    description: "Online admissions and application services.",
+    paths: ["admissions.html", "apply.html", "admission-status.html"],
+  },
+  {
+    id: "portals",
+    name: "Student, Staff & Parent Portals",
+    description: "Portal hub and student, teacher, parent, and alumni portals.",
+    paths: [
+      "portal-hub.html",
+      "student-portal.html",
+      "teacher-portal.html",
+      "parent-portal.html",
+      "alumni-portal.html",
+    ],
+  },
+  {
+    id: "homepage",
+    name: "Homepage",
+    description: "Controls the main website homepage.",
+    paths: ["index.html"],
+  },
+  {
+    id: "about",
+    name: "About NJUASCO",
+    description: "Controls the school history and information page.",
+    paths: ["about.html"],
+  },
+  {
+    id: "news",
+    name: "News & Events",
+    description: "Controls school news and event listings.",
+    paths: ["news.html"],
+  },
+  {
+    id: "gallery",
+    name: "Photo Gallery",
+    description: "Controls the main school gallery.",
+    paths: ["gallery.html"],
+  },
+  {
+    id: "documents",
+    name: "School Documents",
+    description: "Controls the public documents library.",
+    paths: ["documents.html"],
+  },
+  {
+    id: "facilities",
+    name: "School Facilities",
+    description: "Controls the facilities page.",
+    paths: ["facilities.html"],
+  },
+  {
+    id: "clubs",
+    name: "Clubs & Societies",
+    description: "Controls the clubs and societies page.",
+    paths: ["clubs.html"],
+  },
+  {
+    id: "donations",
+    name: "Donations",
+    description: "Controls the donations service.",
+    paths: ["donate.html"],
+  },
+  {
+    id: "contact",
+    name: "Contact Page",
+    description: "Controls the school contact page.",
+    paths: ["contact.html"],
+  },
+];
 
 (function preloadSupabaseSdk() {
   if (window.supabase || document.querySelector("script[data-njuasco-supabase]")) return;
@@ -944,6 +1043,7 @@ const DB = {
   },
   _remoteInfoSubscribers: [],
   _remoteInfoSubscription: null,
+  _pageAnnouncementsSubscription: null,
   _notifyRemoteInfoSubscribers(info) {
     this._remoteInfoSubscribers.forEach((cb) => {
       try {
@@ -1215,6 +1315,91 @@ const DB = {
       return true;
     } catch {
       return false;
+    }
+  },
+  async setSitePageAvailability(sectionId, comingSoon, announcement, expectedLaunchDate) {
+    const section = (window.NJUASCO_PAGE_SECTIONS || []).find(
+      (item) => item.id === sectionId,
+    );
+    if (!section) throw new Error("Unknown website section.");
+    const client = await this._ensureSupabase();
+    const { data, error } = await client.rpc("set_site_page_availability", {
+      p_section_id: sectionId,
+      p_enabled: comingSoon,
+      p_announcement: announcement || null,
+      p_expected_launch_date: expectedLaunchDate || null,
+    });
+    if (error) throw error;
+    if (!data || typeof data !== "object" || !data.pageManagement) {
+      throw new Error("The page status update returned an invalid response.");
+    }
+    localStorage.setItem("nj_info", JSON.stringify(data));
+    this._notifyRemoteInfoSubscribers(data);
+    this._log(
+      comingSoon ? "Enabled Coming Soon" : "Released",
+      "Website section",
+      section.name,
+    );
+    return data;
+  },
+  async syncPageAnnouncements() {
+    try {
+      const client = await this._ensureSupabase();
+      const { data, error } = await client
+        .from("site_announcements")
+        .select("id,section_id,section_name,title,message,expected_launch_date,created_at")
+        .order("created_at", { ascending: false })
+        .limit(40);
+      if (error) throw error;
+      const announcements = (data || []).map((item) => ({
+        id: item.id,
+        sectionId: item.section_id,
+        sectionName: item.section_name,
+        title: item.title,
+        message: item.message,
+        expectedLaunchDate: item.expected_launch_date,
+        sentDate: item.created_at,
+        audience: "All website users",
+        status: "delivered",
+      }));
+      localStorage.setItem(
+        "nj_page_announcements",
+        JSON.stringify(announcements),
+      );
+      return announcements;
+    } catch (error) {
+      console.error("Unable to load website release announcements", error);
+      return null;
+    }
+  },
+  async subscribePageAnnouncements() {
+    if (this._pageAnnouncementsSubscription) {
+      return this._pageAnnouncementsSubscription;
+    }
+    try {
+      const client = await this._ensureSupabase();
+      this._pageAnnouncementsSubscription = client
+        .channel("page_announcements_changes")
+        .on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "site_announcements",
+          },
+          () => {
+            this.syncPageAnnouncements().then((items) => {
+              if (items) {
+                window.dispatchEvent(new Event("nj-notifications-updated"));
+              }
+            });
+          },
+        )
+        .subscribe();
+      return this._pageAnnouncementsSubscription;
+    } catch (error) {
+      console.error("Unable to subscribe to website release announcements", error);
+      return null;
     }
   },
   async syncRemoteInfo() {

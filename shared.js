@@ -1,79 +1,92 @@
 // NJUASCO Shared Navigation - loaded on every page
 window.NJUASCO_CURRENT_PAGE = window.NJUASCO_CURRENT_PAGE || "home";
 
-// Check if portal coming soon mode is enabled and redirect if necessary
-function checkPortalComingSoon() {
-  try {
-    const info = JSON.parse(localStorage.getItem("nj_info") || "{}");
-    if (info.portalComingSoon === true) {
-      // List of portal pages that should be redirected
-      const portalPages = [
-        "student-portal.html",
-        "teacher-portal.html",
-        "parent-portal.html",
-        "alumni-portal.html",
-        "portal-hub.html",
-      ];
-      const currentPage = window.location.pathname.split("/").pop();
-      if (portalPages.includes(currentPage)) {
-        window.location.href = "coming-soon.html";
-      }
-    }
-  } catch (e) {}
+function pageSectionForPath(path) {
+  return (window.NJUASCO_PAGE_SECTIONS || []).find((section) =>
+    section.paths.includes(path),
+  );
 }
 
-// Run check on page load
-document.addEventListener("DOMContentLoaded", () => {
-  checkPortalComingSoon();
-  if (DB?.syncRemoteInfo) {
-    DB.syncRemoteInfo().then((remoteInfo) => {
-      if (remoteInfo) {
-        checkPortalComingSoon();
-      }
+async function isPageManagementAdmin() {
+  const user = await DB.getSupabaseAuthUser();
+  return !!user && (
+    DB.isFullAdminEmail(user.email) || DB.isActiveSubAdminEmail(user.email)
+  );
+}
+
+async function checkPageAvailability(info = DB.getInfo()) {
+  const currentPage = window.location.pathname.split("/").pop() || "index.html";
+  const params = new URLSearchParams(window.location.search);
+  const comingSoonPage = currentPage === "coming-soon.html";
+  const section = comingSoonPage
+    ? (window.NJUASCO_PAGE_SECTIONS || []).find(
+        (item) => item.id === params.get("page"),
+      ) || null
+    : pageSectionForPath(currentPage);
+  if (!section && !comingSoonPage) return;
+  const legacyPortalPage =
+    section?.id === "portals" && info.portalComingSoon === true;
+  const comingSoon =
+    !!section &&
+    (info.pageManagement?.[section.id]?.comingSoon === true ||
+      legacyPortalPage);
+
+  if (comingSoonPage) {
+    if (section && !comingSoon) {
+      const returnTo = params.get("returnTo");
+      redirectForPageAvailability(
+        section.paths.includes(returnTo) ? returnTo : section.paths[0],
+      );
+    } else if (!section && info.portalComingSoon !== true) {
+      redirectForPageAvailability("portal-hub.html");
+    }
+    return;
+  }
+
+  if (!comingSoon || (await isPageManagementAdmin())) return;
+  redirectForPageAvailability(
+    `coming-soon.html?page=${encodeURIComponent(section.id)}&returnTo=${encodeURIComponent(currentPage)}`,
+  );
+}
+
+function redirectForPageAvailability(destination) {
+  if (window.__njuascoPageRedirecting) return;
+  window.__njuascoPageRedirecting = true;
+  window.location.replace(destination);
+}
+
+function refreshPageAvailability(info) {
+  if (window.__njuascoPageAvailabilityCheck) return;
+  window.__njuascoPageAvailabilityCheck = checkPageAvailability(info)
+    .catch((error) => {
+      console.error("Unable to check page availability", error);
+    })
+    .finally(() => {
+      window.__njuascoPageAvailabilityCheck = null;
     });
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  DB?.syncPageAnnouncements?.().then((items) => {
+    if (items) window.dispatchEvent(new Event("nj-notifications-updated"));
+  });
+  DB?.subscribePageAnnouncements?.();
+  if (DB?.syncRemoteInfo) {
+    DB.syncRemoteInfo().then((info) => refreshPageAvailability(info || DB.getInfo()));
+  } else {
+    refreshPageAvailability();
   }
   if (DB?.subscribeRemoteInfo) {
-    DB.subscribeRemoteInfo((info) => {
-      const portalPages = [
-        "student-portal.html",
-        "teacher-portal.html",
-        "parent-portal.html",
-        "alumni-portal.html",
-        "portal-hub.html",
-      ];
-      const currentPage = window.location.pathname.split("/").pop();
-      if (info.portalComingSoon === true && portalPages.includes(currentPage)) {
-        window.location.href = "coming-soon.html";
-      }
-      if (currentPage === "coming-soon.html" && info.portalComingSoon !== true) {
-        window.location.href = "portal-hub.html";
-      }
-    });
+    DB.subscribeRemoteInfo(refreshPageAvailability);
   }
 });
-// Also run immediately in case page hasn't fully loaded
-checkPortalComingSoon();
 
-window.addEventListener("storage", function (event) {
+window.addEventListener("storage", (event) => {
   if (event.key !== "nj_info") return;
   try {
-    const info = JSON.parse(event.newValue || "{}");
-    const portalPages = [
-      "student-portal.html",
-      "teacher-portal.html",
-      "parent-portal.html",
-      "alumni-portal.html",
-      "portal-hub.html",
-    ];
-    const currentPage = window.location.pathname.split("/").pop();
-    if (info.portalComingSoon === true && portalPages.includes(currentPage)) {
-      window.location.href = "coming-soon.html";
-    }
-    if (currentPage === "coming-soon.html" && info.portalComingSoon !== true) {
-      window.location.href = "portal-hub.html";
-    }
-  } catch (e) {
-    // ignore invalid updates
+    refreshPageAvailability(JSON.parse(event.newValue || "{}"));
+  } catch (error) {
+    console.error("Unable to read updated page availability", error);
   }
 });
 

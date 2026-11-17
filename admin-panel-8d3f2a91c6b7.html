@@ -1691,6 +1691,9 @@
           <div class="sb-item" onclick="showPage('settings-mgr', this)">
             <span class="sb-ic">⚙️</span>Settings
           </div>
+          <div class="sb-item" onclick="showPage('page-management-mgr', this)">
+            <span class="sb-ic">🚦</span>Page Management
+          </div>
         </div>
         <div class="sb-footer">
           <div class="sb-user">
@@ -2651,6 +2654,17 @@
                 <table class="tbl" id="messages-table"></table>
               </div>
             </div>
+          </div>
+
+          <!-- NOTIFICATIONS -->
+          <div class="apage" id="pg-page-management-mgr">
+            <div class="sec-hdr">
+              <div>
+                <div class="sec-title">Page Management</div>
+                <div style="font-size:13px;color:var(--g500);margin-top:5px">Temporarily pause public pages and services. Administrators retain access.</div>
+              </div>
+            </div>
+            <div id="page-management-list"></div>
           </div>
 
           <!-- NOTIFICATIONS -->
