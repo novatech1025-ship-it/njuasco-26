@@ -7,13 +7,6 @@ function pageSectionForPath(path) {
   );
 }
 
-async function isPageManagementAdmin() {
-  const user = await DB.getSupabaseAuthUser();
-  return !!user && (
-    DB.isFullAdminEmail(user.email) || DB.isActiveSubAdminEmail(user.email)
-  );
-}
-
 async function checkPageAvailability(info = DB.getInfo()) {
   const currentPage = window.location.pathname.split("/").pop() || "index.html";
   const params = new URLSearchParams(window.location.search);
@@ -43,7 +36,7 @@ async function checkPageAvailability(info = DB.getInfo()) {
     return;
   }
 
-  if (!comingSoon || (await isPageManagementAdmin())) return;
+  if (!comingSoon) return;
   redirectForPageAvailability(
     `coming-soon.html?page=${encodeURIComponent(section.id)}&returnTo=${encodeURIComponent(currentPage)}`,
   );
