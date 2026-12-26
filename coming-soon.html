@@ -350,12 +350,12 @@
               <span class="cs-status-dot" aria-hidden="true"></span>
               Under development
             </div>
-            <h1 id="coming-title">Coming Soon</h1>
-            <p class="cs-lead" id="coming-message">
+            <h1 id="coming-title" aria-live="polite">Coming Soon</h1>
+            <p class="cs-lead" id="coming-message" aria-live="polite">
               We are preparing this part of the NJUASCO website. Please check
               back soon for updates.
             </p>
-            <p class="cs-launch" id="coming-launch"></p>
+            <p class="cs-launch" id="coming-launch" aria-live="polite"></p>
             <div class="cs-illustration" aria-hidden="true">
               <svg viewBox="0 0 440 180" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M25 158h390" stroke="#CBD5E1" stroke-width="3" stroke-linecap="round"/>
@@ -394,22 +394,25 @@
     <script src="db.js"></script>
     <script src="shared.js"></script>
     <script>
-      function renderComingSoonDetails() {
+      function renderComingSoonDetails(info) {
         const params = new URLSearchParams(window.location.search);
         const sections = window.NJUASCO_PAGE_SECTIONS || [];
         const section = sections.find((item) => item.id === params.get("page"));
         if (!section) return;
         document.title = `${section.name} Coming Soon | NJUASCO`;
-        document.getElementById("coming-title").textContent = "Coming Soon";
+        document.getElementById("coming-title").textContent =
+          `${section.name} is coming soon`;
         document.getElementById("coming-message").textContent =
           `We are preparing the ${section.name} for the NJUASCO community. This section is being updated and will be available again soon. Please check back for updates.`;
-        const info = DB.getInfo();
-        const settings = info.pageManagement?.[section.id] || {};
+        const currentInfo = info || DB.getInfo();
+        const settings = currentInfo.pageManagement?.[section.id] || {};
         const launchDate = settings.expectedLaunchDate;
+        const launchElement = document.getElementById("coming-launch");
+        launchElement.textContent = "";
         if (launchDate) {
           const date = new Date(`${launchDate}T00:00:00`);
           if (!Number.isNaN(date.getTime())) {
-            document.getElementById("coming-launch").textContent =
+            launchElement.textContent =
               `Expected launch: ${date.toLocaleDateString("en-GB", {
                 day: "numeric",
                 month: "long",

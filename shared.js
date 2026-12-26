@@ -48,14 +48,29 @@ function redirectForPageAvailability(destination) {
   window.location.replace(destination);
 }
 
+let pendingPageAvailabilityInfo;
+let hasPendingPageAvailabilityInfo = false;
+
 function refreshPageAvailability(info) {
+  if (info !== undefined) {
+    pendingPageAvailabilityInfo = info;
+    hasPendingPageAvailabilityInfo = true;
+  }
   if (window.__njuascoPageAvailabilityCheck) return;
-  window.__njuascoPageAvailabilityCheck = checkPageAvailability(info)
+
+  const nextInfo = hasPendingPageAvailabilityInfo
+    ? pendingPageAvailabilityInfo
+    : DB.getInfo();
+  hasPendingPageAvailabilityInfo = false;
+  pendingPageAvailabilityInfo = undefined;
+
+  window.__njuascoPageAvailabilityCheck = checkPageAvailability(nextInfo)
     .catch((error) => {
       console.error("Unable to check page availability", error);
     })
     .finally(() => {
       window.__njuascoPageAvailabilityCheck = null;
+      if (hasPendingPageAvailabilityInfo) refreshPageAvailability();
     });
 }
 
