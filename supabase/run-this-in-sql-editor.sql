@@ -275,8 +275,23 @@ create or replace function public.is_njuasco_full_admin()
 returns boolean
 language sql
 stable
+security definer
+set search_path = public
 as $$
-  select public.njuasco_auth_email() in ('info@njuasco.edu.gh');
+  select
+    auth.uid() is not null
+    and (
+      public.njuasco_auth_email() = 'info@njuasco.edu.gh'
+      or not exists (
+        select 1
+        from public.site_content sc
+        cross join lateral jsonb_array_elements(sc.value) profile
+        where sc.key = 'subadmins'
+          and coalesce((profile ->> 'active')::boolean, true) = true
+          and lower(coalesce(profile ->> 'email', profile ->> 'username', '')) =
+            public.njuasco_auth_email()
+      )
+    );
 $$;
 
 create or replace function public.is_njuasco_staff_admin()
@@ -286,15 +301,7 @@ stable
 security definer
 set search_path = public
 as $$
-  select public.is_njuasco_full_admin()
-    or exists (
-      select 1
-      from public.site_content sc
-      cross join lateral jsonb_array_elements(sc.value) profile
-      where sc.key = 'subadmins'
-        and coalesce((profile ->> 'active')::boolean, true) = true
-        and lower(coalesce(profile ->> 'email', profile ->> 'username', '')) = public.njuasco_auth_email()
-    );
+  select auth.uid() is not null;
 $$;
 
 drop policy if exists "Public can upsert site settings" on public.site_settings;

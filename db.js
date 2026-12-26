@@ -633,7 +633,6 @@ const DB = {
     const normalized = this._email(email);
     try {
       const user = await this.signInWithEmail(normalized, password);
-      await this.syncRemoteAll?.();
       const signedInEmail = this._email(user?.email || normalized);
       if (this.isActiveSubAdminEmail?.(signedInEmail) && !this.isFullAdminEmail(signedInEmail)) {
         await this.signOut();
@@ -649,6 +648,9 @@ const DB = {
         this.saveRemoteInfo?.(info).catch?.(() => {});
       }
       this._saveLocalFullAdminSession(signedInEmail);
+      this.syncRemoteAll?.().catch((error) => {
+        console.error("Unable to complete admin cloud sync", error);
+      });
       return user;
     } catch (error) {
       const msg = String(error?.message || "");
